@@ -1,0 +1,205 @@
+module std.collections;
+
+// Fermix Safe RAII Collections Standard Library (`std/collections.fmx`)
+//
+// `SafeString` and `VecI64` own raw buffer pointers directly (`*var i8` / `*var i64`)
+// with deterministic `impl Drop` deallocation. Holding raw pointers directly makes
+// both types automatically non-`Send` (ADR-12) and move-only (non-Copy), eliminating
+// double-frees and use-after-free. All `raw(FFI)` blocks are encapsulated inside this
+// trusted `std.*` module with no FFI capability leakage on public APIs.
+
+frozen struct FermixStr {
+    data: *var i8,
+    len: usize,
+    cap: usize,
+}
+
+frozen struct FermixVecI64 {
+    data: *var i64,
+    len: usize,
+    cap: usize,
+}
+
+extern "C" fn fermix_str_new() -> FermixStr;
+extern "C" fn fermix_str_from_cstr(s: str) -> FermixStr;
+extern "C" fn fermix_str_push_cstr(inout s: FermixStr, suffix: str);
+extern "C" fn fermix_str_push_i64(inout s: FermixStr, val: i64);
+extern "C" fn fermix_str_as_cstr(inout s: FermixStr) -> str;
+extern "C" fn fermix_str_free(inout s: FermixStr);
+
+extern "C" fn fermix_vec_i64_new() -> FermixVecI64;
+extern "C" fn fermix_vec_i64_push(inout v: FermixVecI64, value: i64);
+extern "C" fn fermix_vec_i64_pop(inout v: FermixVecI64) -> i64;
+extern "C" fn fermix_vec_i64_get(inout v: FermixVecI64, index: usize) -> i64;
+extern "C" fn fermix_vec_i64_set(inout v: FermixVecI64, index: usize, value: i64);
+extern "C" fn fermix_vec_i64_free(inout v: FermixVecI64);
+
+// =========================================================================
+// SafeString (RAII Owned UTF-8 String, Non-Send, Move-Only)
+// =========================================================================
+
+pub struct SafeString {
+    data: *var i8,
+    len: usize,
+    cap: usize,
+}
+
+impl Drop for SafeString {
+    fn drop(sink self: SafeString) {
+        var tmp: FermixStr = FermixStr.{
+            data: self.data,
+            len: self.len,
+            cap: self.cap,
+        };
+        raw(FFI) {
+            fermix_str_free(inout tmp);
+        }
+    }
+}
+
+pub fn string_new() -> SafeString {
+    let raw_s: FermixStr = raw(FFI) { fermix_str_new() };
+    return SafeString.{
+        data: raw_s.data,
+        len: raw_s.len,
+        cap: raw_s.cap,
+    };
+}
+
+pub fn string_from_cstr(s: str) -> SafeString {
+    let raw_s: FermixStr = raw(FFI) { fermix_str_from_cstr(s) };
+    return SafeString.{
+        data: raw_s.data,
+        len: raw_s.len,
+        cap: raw_s.cap,
+    };
+}
+
+pub fn string_push_cstr(inout s: SafeString, suffix: str) {
+    var tmp: FermixStr = FermixStr.{
+        data: s.data,
+        len: s.len,
+        cap: s.cap,
+    };
+    raw(FFI) {
+        fermix_str_push_cstr(inout tmp, suffix);
+    }
+    s.data = tmp.data;
+    s.len = tmp.len;
+    s.cap = tmp.cap;
+}
+
+pub fn string_push_i64(inout s: SafeString, val: i64) {
+    var tmp: FermixStr = FermixStr.{
+        data: s.data,
+        len: s.len,
+        cap: s.cap,
+    };
+    raw(FFI) {
+        fermix_str_push_i64(inout tmp, val);
+    }
+    s.data = tmp.data;
+    s.len = tmp.len;
+    s.cap = tmp.cap;
+}
+
+pub fn string_len(let s: SafeString) -> usize {
+    return s.len;
+}
+
+pub fn string_as_cstr(let s: SafeString) -> str {
+    var tmp: FermixStr = FermixStr.{
+        data: s.data,
+        len: s.len,
+        cap: s.cap,
+    };
+    let cstr: str = raw(FFI) { fermix_str_as_cstr(inout tmp) };
+    return cstr;
+}
+
+// =========================================================================
+// VecI64 (RAII Bounds-Checked Dynamic Vector, Non-Send, Move-Only)
+// =========================================================================
+
+pub struct VecI64 {
+    data: *var i64,
+    len: usize,
+    cap: usize,
+}
+
+impl Drop for VecI64 {
+    fn drop(sink self: VecI64) {
+        var tmp: FermixVecI64 = FermixVecI64.{
+            data: self.data,
+            len: self.len,
+            cap: self.cap,
+        };
+        raw(FFI) {
+            fermix_vec_i64_free(inout tmp);
+        }
+    }
+}
+
+pub fn vec_i64_new() -> VecI64 {
+    let raw_v: FermixVecI64 = raw(FFI) { fermix_vec_i64_new() };
+    return VecI64.{
+        data: raw_v.data,
+        len: raw_v.len,
+        cap: raw_v.cap,
+    };
+}
+
+pub fn vec_i64_push(inout v: VecI64, value: i64) {
+    var tmp: FermixVecI64 = FermixVecI64.{
+        data: v.data,
+        len: v.len,
+        cap: v.cap,
+    };
+    raw(FFI) {
+        fermix_vec_i64_push(inout tmp, value);
+    }
+    v.data = tmp.data;
+    v.len = tmp.len;
+    v.cap = tmp.cap;
+}
+
+pub fn vec_i64_pop(inout v: VecI64) -> i64 {
+    var tmp: FermixVecI64 = FermixVecI64.{
+        data: v.data,
+        len: v.len,
+        cap: v.cap,
+    };
+    let val: i64 = raw(FFI) { fermix_vec_i64_pop(inout tmp) };
+    v.data = tmp.data;
+    v.len = tmp.len;
+    v.cap = tmp.cap;
+    return val;
+}
+
+pub fn vec_i64_get(let v: VecI64, index: usize) -> i64 {
+    var tmp: FermixVecI64 = FermixVecI64.{
+        data: v.data,
+        len: v.len,
+        cap: v.cap,
+    };
+    let val: i64 = raw(FFI) { fermix_vec_i64_get(inout tmp, index) };
+    return val;
+}
+
+pub fn vec_i64_set(inout v: VecI64, index: usize, value: i64) {
+    var tmp: FermixVecI64 = FermixVecI64.{
+        data: v.data,
+        len: v.len,
+        cap: v.cap,
+    };
+    raw(FFI) {
+        fermix_vec_i64_set(inout tmp, index, value);
+    }
+    v.data = tmp.data;
+    v.len = tmp.len;
+    v.cap = tmp.cap;
+}
+
+pub fn vec_i64_len(let v: VecI64) -> usize {
+    return v.len;
+}

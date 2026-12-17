@@ -1,0 +1,9 @@
+[package]
+name = "fermix-codegen-x86"
+version = "0.2.0"
+edition = "2024"
+description = "Native x86_64 System V ABI Assembly Backend for Fermix MIR with DWARF debug info."
+
+[dependencies]
+fermix-codegen = { path = "../fermix-codegen" }
+fermix-abi = { path = "../fermix-abi" }

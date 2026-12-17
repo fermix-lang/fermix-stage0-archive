@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/fermix-syntax",
+    "crates/fermix-comptime",
+    "crates/fermix-check",
+    "crates/fermix-abi",
+    "crates/fermix-codegen",
+    "crates/fermix-codegen-x86",
+    "crates/fermix-ffi-c",
+    "crates/fermix-ffi-rust",
+    "crates/fermix-std",
+    "crates/fermix-pkg",
+    "crates/fermix-cli",
+]

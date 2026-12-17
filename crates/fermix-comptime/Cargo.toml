@@ -1,0 +1,9 @@
+
+[package]
+name = "fermix-comptime"
+version = "0.2.0"
+edition = "2024"
+description = "Deterministic fuel-limited compile-time evaluation, type reflection, SoA expansion, and Arena generation for Fermix v0.1"
+
+[dependencies]
+fermix-syntax = { path = "../fermix-syntax" }

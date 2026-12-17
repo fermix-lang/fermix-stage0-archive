@@ -1,0 +1,239 @@
+// Fermix Standard Library Prelude (`std/prelude.fmx`)
+//
+// `extern "C"` declarations matching `runtime/fermix_std.h` so `.fmx` programs
+// can link `-lfermix_std` directly.
+
+// =========================================================================
+// Trap / Diagnostics
+// =========================================================================
+
+pub extern "C" fn fermix_trap(let msg: *i8) -> unit;
+
+// =========================================================================
+// Dynamic Vectors: FermixVecI64 & FermixVecF64
+// =========================================================================
+
+pub frozen struct FermixVecI64 {
+    pub data: *var i64,
+    pub len: usize,
+    pub cap: usize,
+}
+
+pub extern "C" fn fermix_vec_i64_new() -> FermixVecI64;
+pub extern "C" fn fermix_vec_i64_with_capacity(cap: usize) -> FermixVecI64;
+pub extern "C" fn fermix_vec_i64_push(inout v: FermixVecI64, value: i64) -> unit;
+pub extern "C" fn fermix_vec_i64_pop(inout v: FermixVecI64) -> i64;
+pub extern "C" fn fermix_vec_i64_get(let v: *FermixVecI64, index: usize) -> i64;
+pub extern "C" fn fermix_vec_i64_set(inout v: FermixVecI64, index: usize, value: i64) -> unit;
+pub extern "C" fn fermix_vec_i64_len(let v: *FermixVecI64) -> usize;
+pub extern "C" fn fermix_vec_i64_cap(let v: *FermixVecI64) -> usize;
+pub extern "C" fn fermix_vec_i64_free(inout v: FermixVecI64) -> unit;
+
+pub frozen struct FermixVecF64 {
+    pub data: *var f64,
+    pub len: usize,
+    pub cap: usize,
+}
+
+pub extern "C" fn fermix_vec_f64_new() -> FermixVecF64;
+pub extern "C" fn fermix_vec_f64_with_capacity(cap: usize) -> FermixVecF64;
+pub extern "C" fn fermix_vec_f64_push(inout v: FermixVecF64, value: f64) -> unit;
+pub extern "C" fn fermix_vec_f64_pop(inout v: FermixVecF64) -> f64;
+pub extern "C" fn fermix_vec_f64_get(let v: *FermixVecF64, index: usize) -> f64;
+pub extern "C" fn fermix_vec_f64_set(inout v: FermixVecF64, index: usize, value: f64) -> unit;
+pub extern "C" fn fermix_vec_f64_len(let v: *FermixVecF64) -> usize;
+pub extern "C" fn fermix_vec_f64_cap(let v: *FermixVecF64) -> usize;
+pub extern "C" fn fermix_vec_f64_free(inout v: FermixVecF64) -> unit;
+
+// =========================================================================
+// UTF-8 Owned String: FermixStr
+// =========================================================================
+
+pub frozen struct FermixStr {
+    pub data: *var i8,
+    pub len: usize,
+    pub cap: usize,
+}
+
+pub extern "C" fn fermix_str_new() -> FermixStr;
+pub extern "C" fn fermix_str_from_cstr(let s: *i8) -> FermixStr;
+pub extern "C" fn fermix_str_len(let s: *FermixStr) -> usize;
+pub extern "C" fn fermix_str_push_cstr(inout s: FermixStr, let suffix: *i8) -> unit;
+pub extern "C" fn fermix_str_push_i64(inout s: FermixStr, val: i64) -> unit;
+pub extern "C" fn fermix_str_eq(let a: *FermixStr, let b: *FermixStr) -> bool;
+pub extern "C" fn fermix_str_contains(let haystack: *FermixStr, let needle: *i8) -> bool;
+pub extern "C" fn fermix_str_as_cstr(let s: *FermixStr) -> *i8;
+pub extern "C" fn fermix_str_free(inout s: FermixStr) -> unit;
+
+// =========================================================================
+// Open-Addressing Hash Map: FermixHashMapI64 (i64 -> i64)
+// =========================================================================
+
+pub frozen struct FermixHashMapI64Entry {
+    pub key: i64,
+    pub value: i64,
+    pub state: u8,
+}
+
+pub frozen struct FermixHashMapI64 {
+    pub entries: *var FermixHashMapI64Entry,
+    pub len: usize,
+    pub tombstones: usize,
+    pub cap: usize,
+}
+
+pub extern "C" fn fermix_hashmap_i64_new() -> FermixHashMapI64;
+pub extern "C" fn fermix_hashmap_i64_insert(inout m: FermixHashMapI64, key: i64, value: i64) -> bool;
+pub extern "C" fn fermix_hashmap_i64_get(let m: *FermixHashMapI64, key: i64, inout out_value: i64) -> bool;
+pub extern "C" fn fermix_hashmap_i64_remove(inout m: FermixHashMapI64, key: i64) -> bool;
+pub extern "C" fn fermix_hashmap_i64_len(let m: *FermixHashMapI64) -> usize;
+pub extern "C" fn fermix_hashmap_i64_cap(let m: *FermixHashMapI64) -> usize;
+pub extern "C" fn fermix_hashmap_i64_free(inout m: FermixHashMapI64) -> unit;
+
+// =========================================================================
+// Generational Arena with Compaction: FermixArena & FermixHandle
+// =========================================================================
+
+pub frozen struct FermixHandle {
+    pub index: u32,
+    pub gen: u32,
+}
+
+pub frozen struct FermixArenaSlot {
+    pub value: i64,
+    pub gen: u32,
+    pub next_free: u32,
+    pub occupied: bool,
+}
+
+pub frozen struct FermixArena {
+    pub slots: *var FermixArenaSlot,
+    pub len: usize,
+    pub cap: usize,
+    pub live_count: usize,
+    pub free_head: u32,
+    pub max_gen: u32,
+}
+
+pub frozen struct FermixHandleRemap {
+    pub old_handle: FermixHandle,
+    pub new_handle: FermixHandle,
+}
+
+pub frozen struct FermixArenaCompaction {
+    pub remaps: *var FermixHandleRemap,
+    pub count: usize,
+    pub old_capacity: usize,
+    pub new_capacity: usize,
+    pub reclaimed_slots: usize,
+}
+
+pub extern "C" fn fermix_arena_new() -> FermixArena;
+pub extern "C" fn fermix_arena_alloc(inout a: FermixArena, value: i64) -> FermixHandle;
+pub extern "C" fn fermix_arena_get(let a: *FermixArena, h: FermixHandle, inout out_value: i64) -> bool;
+pub extern "C" fn fermix_arena_set(inout a: FermixArena, h: FermixHandle, value: i64) -> bool;
+pub extern "C" fn fermix_arena_remove(inout a: FermixArena, h: FermixHandle) -> bool;
+pub extern "C" fn fermix_arena_live_count(let a: *FermixArena) -> usize;
+pub extern "C" fn fermix_arena_capacity(let a: *FermixArena) -> usize;
+pub extern "C" fn fermix_arena_compact(inout a: FermixArena) -> FermixArenaCompaction;
+pub extern "C" fn fermix_arena_compaction_free(inout c: FermixArenaCompaction) -> unit;
+pub extern "C" fn fermix_arena_free(inout a: FermixArena) -> unit;
+
+// =========================================================================
+// Zero-Fill-Free Byte Buffer: FermixUninitBuf
+// =========================================================================
+
+pub frozen struct FermixUninitBuf {
+    pub data: *var u8,
+    pub len_init: usize,
+    pub cap: usize,
+}
+
+pub extern "C" fn fermix_uninit_buf_alloc_uninit(cap: usize) -> FermixUninitBuf;
+pub extern "C" fn fermix_uninit_buf_write_slice(inout b: FermixUninitBuf, let src: *u8, len: usize) -> bool;
+pub extern "C" fn fermix_uninit_buf_len_init(let b: *FermixUninitBuf) -> usize;
+pub extern "C" fn fermix_uninit_buf_cap(let b: *FermixUninitBuf) -> usize;
+pub extern "C" fn fermix_uninit_buf_read_byte(let b: *FermixUninitBuf, index: usize) -> u8;
+pub extern "C" fn fermix_uninit_buf_reset(inout b: FermixUninitBuf) -> unit;
+pub extern "C" fn fermix_uninit_buf_free(inout b: FermixUninitBuf) -> unit;
+
+// =========================================================================
+// Minimal IO & OS Primitives (using (IO))
+// =========================================================================
+
+pub extern "C" fn fermix_io_write_file(let path: *i8, let data: *i8, len: usize) -> bool using (IO);
+pub extern "C" fn fermix_io_read_file(let path: *i8, inout out_ok: bool) -> FermixStr using (IO);
+pub extern "C" fn fermix_io_println_str(let s: *FermixStr) -> unit using (IO);
+pub extern "C" fn fermix_io_println_i64(value: i64) -> unit using (IO);
+pub extern "C" fn fermix_io_println_f64(value: f64) -> unit using (IO);
+pub extern "C" fn fermix_os_time_ns() -> u64 using (IO);
+pub extern "C" fn fermix_os_env_get(let name: *i8, inout out_found: bool) -> FermixStr using (IO);
+
+// =========================================================================
+// CLI Args & Subprocess Execution (Stage-1 Self-Hosting)
+// =========================================================================
+
+pub extern "C" fn fermix_os_init_args(argc: i32, let argv: **i8) -> unit using (IO);
+pub extern "C" fn fermix_os_argc() -> i64 using (IO);
+pub extern "C" fn fermix_os_argv(idx: i64) -> *i8 using (IO);
+pub extern "C" fn fermix_os_exec(let cmd: *i8) -> i32 using (IO);
+pub extern "C" fn fermix_os_getenv(name: str) -> str;
+
+// =========================================================================
+// Integer-Handle Byte-String Pool & Handle File I/O
+// =========================================================================
+
+pub extern "C" fn fmx_str_new() -> i64;
+pub extern "C" fn fmx_str_from_cstr(let s: *i8) -> i64;
+pub extern "C" fn fmx_str_len(h: i64) -> i64;
+pub extern "C" fn fmx_str_byte_at(h: i64, idx: i64) -> i64;
+pub extern "C" fn fmx_str_push_byte(h: i64, byte_val: i64) -> unit;
+pub extern "C" fn fmx_str_push_cstr(h: i64, let s: *i8) -> unit;
+pub extern "C" fn fmx_str_push_i64(h: i64, val: i64) -> unit;
+pub extern "C" fn fmx_str_push_handle(dst_h: i64, src_h: i64) -> unit;
+pub extern "C" fn fmx_str_eq_cstr(h: i64, let s: *i8) -> i64;
+pub extern "C" fn fmx_str_eq(a: i64, b: i64) -> i64;
+pub extern "C" fn fmx_str_slice(h: i64, start: i64, end: i64) -> i64;
+pub extern "C" fn fmx_str_as_cstr(h: i64) -> *i8;
+pub extern "C" fn fmx_str_free(h: i64) -> unit;
+
+pub extern "C" fn fmx_file_read(let path: *i8) -> i64 using (IO);
+pub extern "C" fn fmx_file_write(let path: *i8, str_h: i64) -> i64 using (IO);
+
+// =========================================================================
+// Recursive AST Node Arena (4-Word Integer-Handle Node Pool)
+// =========================================================================
+
+pub extern "C" fn fmx_ast_new() -> i64;
+pub extern "C" fn fmx_ast_push(arena_h: i64, tag: i64, a: i64, b: i64, c: i64) -> i64;
+pub extern "C" fn fmx_ast_tag(arena_h: i64, node_id: i64) -> i64;
+pub extern "C" fn fmx_ast_a(arena_h: i64, node_id: i64) -> i64;
+pub extern "C" fn fmx_ast_b(arena_h: i64, node_id: i64) -> i64;
+pub extern "C" fn fmx_ast_c(arena_h: i64, node_id: i64) -> i64;
+pub extern "C" fn fmx_ast_free(arena_h: i64) -> unit;
+
+// =========================================================================
+// ADR-12 Concurrency Primitives: AtomicI64, MutexI64, ChannelI64, OS Threads
+// =========================================================================
+
+pub extern "C" fn fmx_atomic_new(init: i64) -> i64;
+pub extern "C" fn fmx_atomic_load(h: i64) -> i64;
+pub extern "C" fn fmx_atomic_store(h: i64, val: i64) -> unit;
+pub extern "C" fn fmx_atomic_fetch_add(h: i64, delta: i64) -> i64;
+pub extern "C" fn fmx_atomic_cas(h: i64, expected: i64, desired: i64) -> i64;
+pub extern "C" fn fmx_atomic_free(h: i64) -> unit;
+
+pub extern "C" fn fmx_mutex_new(init: i64) -> i64;
+pub extern "C" fn fmx_mutex_lock_get(h: i64) -> i64;
+pub extern "C" fn fmx_mutex_set_unlock(h: i64, val: i64) -> unit;
+pub extern "C" fn fmx_mutex_with_add(h: i64, delta: i64) -> i64;
+pub extern "C" fn fmx_mutex_free(h: i64) -> unit;
+
+pub extern "C" fn fmx_chan_new(capacity: i64) -> i64;
+pub extern "C" fn fmx_chan_send(h: i64, val: i64) -> i64;
+pub extern "C" fn fmx_chan_recv(h: i64) -> i64;
+pub extern "C" fn fmx_chan_close(h: i64) -> unit;
+pub extern "C" fn fmx_chan_free(h: i64) -> unit;
+
+pub extern "C" fn fmx_thread_spawn_i64(let fn_ptr: *u8, arg: i64) -> i64;
+pub extern "C" fn fmx_thread_join(tid: i64) -> i64;

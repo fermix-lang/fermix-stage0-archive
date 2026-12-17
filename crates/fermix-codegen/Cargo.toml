@@ -1,0 +1,8 @@
+[package]
+name = "fermix-codegen"
+version = "0.2.0"
+edition = "2024"
+description = "Backend trait, minimal low-level MIR, and strict C23 native codegen backend for Fermix."
+
+[dependencies]
+fermix-abi = { path = "../fermix-abi" }

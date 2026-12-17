@@ -1,0 +1,7 @@
+[package]
+name = "fermix-check"
+version = "0.2.0"
+edition = "2024"
+description = "Core type, ownership, capability, uninitialized-buffer, and contract checker for Fermix"
+
+[dependencies]

@@ -1,0 +1,233 @@
+module std.sync;
+
+// Fermix Safe RAII Concurrency Standard Library (`std/sync.fmx`)
+//
+// All `extern "C"` declarations and `raw(FFI)` blocks are strictly encapsulated
+// inside this trusted `std.*` module. Public APIs expose no FFI capability leakage;
+// callers interact exclusively through opaque RAII handles (`AtomicI64`, `MutexI64`,
+// `MutexGuardI64`, `ChannelI64`, `JoinHandle`) with deterministic `impl Drop` cleanup
+// and strongly typed `fn(...) -> unit` thread-spawn wrappers.
+
+extern "C" fn fmx_atomic_new(init: i64) -> i64;
+extern "C" fn fmx_atomic_load(h: i64) -> i64;
+extern "C" fn fmx_atomic_store(h: i64, val: i64);
+extern "C" fn fmx_atomic_fetch_add(h: i64, delta: i64) -> i64;
+extern "C" fn fmx_atomic_cas(h: i64, expected: i64, desired: i64) -> i64;
+extern "C" fn fmx_atomic_free(h: i64);
+
+extern "C" fn fmx_mutex_new(init: i64) -> i64;
+extern "C" fn fmx_mutex_lock_get(h: i64) -> i64;
+extern "C" fn fmx_mutex_set_unlock(h: i64, val: i64);
+extern "C" fn fmx_mutex_with_add(h: i64, delta: i64) -> i64;
+extern "C" fn fmx_mutex_free(h: i64);
+
+extern "C" fn fmx_chan_new(capacity: i64) -> i64;
+extern "C" fn fmx_chan_send(h: i64, val: i64) -> i64;
+extern "C" fn fmx_chan_recv(h: i64) -> i64;
+extern "C" fn fmx_chan_close(h: i64);
+extern "C" fn fmx_chan_free(h: i64);
+
+extern "C" fn fmx_thread_spawn_i64(fn_ptr: fn(i64) -> unit, arg: i64) -> i64;
+extern "C" fn fmx_thread_join(tid: i64) -> i64;
+
+// =========================================================================
+// AtomicI64 (RAII Sequentially-Consistent Atomic Integer)
+// =========================================================================
+
+pub struct AtomicI64 {
+    handle: i64,
+}
+
+impl Drop for AtomicI64 {
+    fn drop(sink self: AtomicI64) {
+        if self.handle > 0 {
+            raw(FFI) {
+                fmx_atomic_free(self.handle);
+            }
+        }
+    }
+}
+
+pub fn atomic_new(init: i64) -> AtomicI64 {
+    let h: i64 = raw(FFI) { fmx_atomic_new(init) };
+    return AtomicI64.{ handle: h };
+}
+
+pub fn atomic_load(let a: AtomicI64) -> i64 {
+    let v: i64 = raw(FFI) { fmx_atomic_load(a.handle) };
+    return v;
+}
+
+pub fn atomic_store(let a: AtomicI64, val: i64) {
+    raw(FFI) {
+        fmx_atomic_store(a.handle, val);
+    }
+}
+
+pub fn atomic_fetch_add(let a: AtomicI64, delta: i64) -> i64 {
+    let prev: i64 = raw(FFI) { fmx_atomic_fetch_add(a.handle, delta) };
+    return prev;
+}
+
+pub fn atomic_cas(let a: AtomicI64, expected: i64, desired: i64) -> bool {
+    let ok: i64 = raw(FFI) { fmx_atomic_cas(a.handle, expected, desired) };
+    return ok != 0;
+}
+
+// =========================================================================
+// MutexGuardI64 & MutexI64 (RAII Scoped Auto-Unlock Mutex)
+// =========================================================================
+
+pub struct MutexGuardI64 {
+    handle: i64,
+    pub value: i64,
+    active: bool,
+}
+
+impl Drop for MutexGuardI64 {
+    fn drop(sink self: MutexGuardI64) {
+        if self.active && self.handle > 0 {
+            raw(FFI) {
+                fmx_mutex_set_unlock(self.handle, self.value);
+            }
+        }
+    }
+}
+
+pub fn mutex_guard_get(let g: MutexGuardI64) -> i64 {
+    return g.value;
+}
+
+pub fn mutex_guard_set(inout g: MutexGuardI64, val: i64) {
+    g.value = val;
+}
+
+pub fn mutex_guard_unlock(inout g: MutexGuardI64) {
+    if g.active && g.handle > 0 {
+        raw(FFI) {
+            fmx_mutex_set_unlock(g.handle, g.value);
+        }
+        g.active = false;
+    }
+}
+
+pub struct MutexI64 {
+    handle: i64,
+}
+
+impl Drop for MutexI64 {
+    fn drop(sink self: MutexI64) {
+        if self.handle > 0 {
+            raw(FFI) {
+                fmx_mutex_free(self.handle);
+            }
+        }
+    }
+}
+
+pub fn mutex_new(init: i64) -> MutexI64 {
+    let h: i64 = raw(FFI) { fmx_mutex_new(init) };
+    return MutexI64.{ handle: h };
+}
+
+pub fn mutex_lock(let m: MutexI64) -> MutexGuardI64 {
+    let cur: i64 = raw(FFI) { fmx_mutex_lock_get(m.handle) };
+    return MutexGuardI64.{
+        handle: m.handle,
+        value: cur,
+        active: true,
+    };
+}
+
+pub fn mutex_with_add(let m: MutexI64, delta: i64) -> i64 {
+    let next: i64 = raw(FFI) { fmx_mutex_with_add(m.handle, delta) };
+    return next;
+}
+
+// =========================================================================
+// ChannelI64 (RAII Bounded Thread-Safe MPMC Channel)
+// =========================================================================
+
+pub struct ChannelI64 {
+    handle: i64,
+}
+
+impl Drop for ChannelI64 {
+    fn drop(sink self: ChannelI64) {
+        if self.handle > 0 {
+            raw(FFI) {
+                fmx_chan_free(self.handle);
+            }
+        }
+    }
+}
+
+pub fn chan_new(capacity: i64) -> ChannelI64 {
+    let h: i64 = raw(FFI) { fmx_chan_new(capacity) };
+    return ChannelI64.{ handle: h };
+}
+
+pub fn chan_send(let ch: ChannelI64, val: i64) -> bool {
+    let ok: i64 = raw(FFI) { fmx_chan_send(ch.handle, val) };
+    return ok != 0;
+}
+
+pub fn chan_recv(let ch: ChannelI64) -> i64 {
+    let v: i64 = raw(FFI) { fmx_chan_recv(ch.handle) };
+    return v;
+}
+
+pub fn chan_close(let ch: ChannelI64) {
+    raw(FFI) {
+        fmx_chan_close(ch.handle);
+    }
+}
+
+// =========================================================================
+// JoinHandle & Typed Thread Spawn Wrappers (RAII Auto-Join)
+// =========================================================================
+
+pub struct JoinHandle {
+    tid: i64,
+    joined: bool,
+}
+
+impl Drop for JoinHandle {
+    fn drop(sink self: JoinHandle) {
+        if !self.joined && self.tid > 0 {
+            raw(FFI) {
+                fmx_thread_join(self.tid);
+            }
+        }
+    }
+}
+
+pub fn join_handle_join(inout h: JoinHandle) -> i64 {
+    if h.joined || h.tid <= 0 {
+        return 0;
+    }
+    let rc: i64 = raw(FFI) { fmx_thread_join(h.tid) };
+    h.joined = true;
+    h.tid = 0;
+    return rc;
+}
+
+pub fn spawn_atomic(worker: fn(let AtomicI64) -> unit, let a: AtomicI64) -> JoinHandle using(Spawn) {
+    let tid: i64 = raw(FFI) { fmx_thread_spawn_i64(worker, a.handle) };
+    return JoinHandle.{ tid: tid, joined: false };
+}
+
+pub fn spawn_mutex(worker: fn(let MutexI64) -> unit, let m: MutexI64) -> JoinHandle using(Spawn) {
+    let tid: i64 = raw(FFI) { fmx_thread_spawn_i64(worker, m.handle) };
+    return JoinHandle.{ tid: tid, joined: false };
+}
+
+pub fn spawn_chan(worker: fn(let ChannelI64) -> unit, let ch: ChannelI64) -> JoinHandle using(Spawn) {
+    let tid: i64 = raw(FFI) { fmx_thread_spawn_i64(worker, ch.handle) };
+    return JoinHandle.{ tid: tid, joined: false };
+}
+
+pub fn spawn_i64(worker: fn(i64) -> unit, arg: i64) -> JoinHandle using(Spawn) {
+    let tid: i64 = raw(FFI) { fmx_thread_spawn_i64(worker, arg) };
+    return JoinHandle.{ tid: tid, joined: false };
+}

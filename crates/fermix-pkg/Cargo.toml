@@ -1,0 +1,9 @@
+[package]
+name = "fermix-pkg"
+version = "0.2.0"
+edition = "2024"
+description = "Zero-dependency project manifest, module resolver, source formatter, and LSP server core for Fermix v0.1"
+
+[dependencies]
+fermix-abi = { path = "../fermix-abi" }
+fermix-syntax = { path = "../fermix-syntax" }

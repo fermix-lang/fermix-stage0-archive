@@ -1,0 +1,5 @@
+[package]
+name = "fermix-abi"
+version = "0.2.0"
+edition = "2024"
+description = "Stable ABI layout engine, ValueWitnessTable metadata descriptors, and deterministic symbol mangler for Fermix."

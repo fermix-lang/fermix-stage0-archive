@@ -1,0 +1,8 @@
+[package]
+name = "fermix-ffi-c"
+version = "0.2.0"
+edition = "2024"
+description = "Zero-dependency C23/C++23 bidirectional FFI header importer and exporter for Fermix."
+
+[dependencies]
+fermix-abi = { path = "../fermix-abi" }

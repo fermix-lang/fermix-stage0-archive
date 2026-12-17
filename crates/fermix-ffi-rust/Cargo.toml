@@ -1,0 +1,8 @@
+[package]
+name = "fermix-ffi-rust"
+version = "0.2.0"
+edition = "2024"
+description = "Zero-dependency bidirectional Rust <-> Fermix FFI binding generator, export macro, and manifest emitter."
+
+[dependencies]
+fermix-abi = { path = "../fermix-abi" }

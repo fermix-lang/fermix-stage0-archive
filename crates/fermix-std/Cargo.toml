@@ -1,0 +1,8 @@
+[package]
+name = "fermix-std"
+version = "0.2.0"
+edition = "2024"
+description = "Minimal usable Fermix Standard Library declarations and strict C23 static runtime."
+
+[dependencies]
+fermix-abi = { path = "../fermix-abi" }

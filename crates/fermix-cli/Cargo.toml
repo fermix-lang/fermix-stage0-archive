@@ -1,0 +1,21 @@
+[package]
+name = "fermix-cli"
+version = "0.2.0"
+edition = "2024"
+description = "Unified compiler driver and CLI (`fermix`) for the Fermix systems programming language"
+
+[[bin]]
+name = "fermix"
+path = "src/main.rs"
+
+[dependencies]
+fermix-syntax = { path = "../fermix-syntax" }
+fermix-comptime = { path = "../fermix-comptime" }
+fermix-check = { path = "../fermix-check" }
+fermix-abi = { path = "../fermix-abi" }
+fermix-codegen = { path = "../fermix-codegen" }
+fermix-codegen-x86 = { path = "../fermix-codegen-x86" }
+fermix-ffi-c = { path = "../fermix-ffi-c" }
+fermix-ffi-rust = { path = "../fermix-ffi-rust" }
+fermix-pkg = { path = "../fermix-pkg" }
+fermix-std = { path = "../fermix-std" }
